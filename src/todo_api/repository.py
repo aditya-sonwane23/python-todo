@@ -47,13 +47,23 @@ class TodoRepository:
         return _to_todo(row)
 
     def list(
-        self, completed: bool | None, limit: int, offset: int
+        self, completed: bool | None, limit: int, offset: int, q: str | None = None
     ) -> list[TodoResponse]:
         query = "SELECT * FROM todos"
         parameters: list[Any] = []
+        conditions: list[str] = []
+        search_term = q.strip().casefold() if q is not None else ""
         if completed is not None:
-            query += " WHERE completed = ?"
+            conditions.append("completed = ?")
             parameters.append(int(completed))
+        if search_term:
+            conditions.append(
+                "(instr(casefold(title), ?) > 0 "
+                "OR instr(casefold(description), ?) > 0)"
+            )
+            parameters.extend((search_term, search_term))
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
         query += " ORDER BY id LIMIT ? OFFSET ?"
         parameters.extend((limit, offset))
         with connect(self.database_path) as connection:

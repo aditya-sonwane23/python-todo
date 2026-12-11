@@ -22,8 +22,9 @@ CREATE INDEX IF NOT EXISTS idx_todos_completed ON todos (completed);
 def connect(database_path: str) -> Iterator[sqlite3.Connection]:
     """Open and close a SQLite connection for one operation."""
     connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
     try:
+        connection.row_factory = sqlite3.Row
+        connection.create_function("casefold", 1, str.casefold, deterministic=True)
         yield connection
         connection.commit()
     except Exception:

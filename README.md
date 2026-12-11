@@ -42,8 +42,9 @@ Tests create an isolated SQLite database under pytest's temporary directory.
 ## Endpoints
 
 - `POST /todos` creates a todo.
-- `GET /todos` lists todos, with optional `completed`, `limit` (1-100), and
-  `offset` (0 or greater) query parameters.
+- `GET /todos` lists todos, with optional `q` (case-insensitive substring
+  search in title and description), `completed`, `limit` (1-100), and `offset`
+  (0 or greater) query parameters.
 - `GET /todos/{id}` fetches one todo.
 - `PATCH /todos/{id}` updates supplied fields only.
 - `DELETE /todos/{id}` deletes one todo.

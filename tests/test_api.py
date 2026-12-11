@@ -40,6 +40,40 @@ def test_list_todos(client: TestClient) -> None:
     assert [todo["title"] for todo in response.json()] == ["First", "Second"]
 
 
+def test_list_todos_searches_title_case_insensitively_and_trims_query(
+    client: TestClient,
+) -> None:
+    client.post("/todos", json={"title": "Write a searchable note"})
+    client.post("/todos", json={"title": "Unrelated"})
+
+    response = client.get("/todos", params={"q": "  SEARCHABLE  "})
+
+    assert response.status_code == 200
+    assert [todo["title"] for todo in response.json()] == ["Write a searchable note"]
+
+
+def test_list_todos_searches_description(client: TestClient) -> None:
+    client.post(
+        "/todos",
+        json={"title": "Prepare agenda", "description": "Review meeting notes"},
+    )
+    client.post("/todos", json={"title": "Other task", "description": "Buy milk"})
+
+    response = client.get("/todos", params={"q": "MEETING NOTES"})
+
+    assert response.status_code == 200
+    assert [todo["title"] for todo in response.json()] == ["Prepare agenda"]
+
+
+def test_list_todos_search_returns_no_matches(client: TestClient) -> None:
+    client.post("/todos", json={"title": "Existing task"})
+
+    response = client.get("/todos", params={"q": "not present"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_fetch_todo(client: TestClient) -> None:
     created = client.post("/todos", json={"title": "Fetch me"}).json()
 
