@@ -23,10 +23,11 @@ def create_app(database_path: str | Path = "todos.db") -> FastAPI:
     @app.get("/todos", response_model=list[TodoResponse])
     def list_todos(
         completed: bool | None = None,
+        q: str | None = None,
         limit: int = Query(default=100, ge=1, le=100),
         offset: int = Query(default=0, ge=0),
     ) -> list[TodoResponse]:
-        return repository.list(completed, limit, offset)
+        return repository.list(completed, limit, offset, q)
 
     @app.get("/todos/{todo_id}", response_model=TodoResponse)
     def get_todo(todo_id: int) -> TodoResponse:
