@@ -1,0 +1,75 @@
+"""Baseline tests for the Todo API's primary flows."""
+
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from todo_api.api import create_app
+
+
+@pytest.fixture
+def client(tmp_path) -> Iterator[TestClient]:
+    app = create_app(tmp_path / "test-todos.sqlite3")
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_create_todo(client: TestClient) -> None:
+    response = client.post(
+        "/todos",
+        json={"title": "Write tests", "description": "Cover the main API flows"},
+    )
+
+    assert response.status_code == 201
+    todo = response.json()
+    assert todo["id"] == 1
+    assert todo["title"] == "Write tests"
+    assert todo["description"] == "Cover the main API flows"
+    assert todo["completed"] is False
+    assert todo["created_at"] == todo["updated_at"]
+
+
+def test_list_todos(client: TestClient) -> None:
+    client.post("/todos", json={"title": "First"})
+    client.post("/todos", json={"title": "Second"})
+
+    response = client.get("/todos")
+
+    assert response.status_code == 200
+    assert [todo["title"] for todo in response.json()] == ["First", "Second"]
+
+
+def test_fetch_todo(client: TestClient) -> None:
+    created = client.post("/todos", json={"title": "Fetch me"}).json()
+
+    response = client.get(f"/todos/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_update_todo_preserves_omitted_fields(client: TestClient) -> None:
+    created = client.post(
+        "/todos",
+        json={"title": "Original", "description": "Keep this description"},
+    ).json()
+
+    response = client.patch(f"/todos/{created['id']}", json={"completed": True})
+
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["title"] == "Original"
+    assert updated["description"] == "Keep this description"
+    assert updated["completed"] is True
+    assert updated["updated_at"] >= created["updated_at"]
+
+
+def test_delete_todo(client: TestClient) -> None:
+    created = client.post("/todos", json={"title": "Remove me"}).json()
+
+    response = client.delete(f"/todos/{created['id']}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get("/todos").json() == []
