@@ -107,3 +107,82 @@ def test_delete_todo(client: TestClient) -> None:
     assert response.status_code == 204
     assert response.content == b""
     assert client.get("/todos").json() == []
+
+
+@pytest.mark.parametrize("title", ["", "   ", "x" * 201])
+def test_create_todo_rejects_invalid_title(
+    client: TestClient,
+    title: str,
+) -> None:
+    response = client.post("/todos", json={"title": title})
+
+    assert response.status_code == 422
+    assert client.get("/todos").json() == []
+
+
+def test_create_todo_rejects_unexpected_fields(client: TestClient) -> None:
+    response = client.post(
+        "/todos",
+        json={"title": "Valid title", "unexpected": True},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"title": "   "},
+        {"description": None},
+        {"unexpected": True},
+    ],
+)
+def test_update_todo_rejects_invalid_fields(
+    client: TestClient,
+    payload: dict[str, object],
+) -> None:
+    created = client.post("/todos", json={"title": "Keep this title"}).json()
+
+    response = client.patch(f"/todos/{created['id']}", json=payload)
+
+    assert response.status_code == 422
+    assert client.get(f"/todos/{created['id']}").json()["title"] == (
+        "Keep this title"
+    )
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("get", "/todos/999", None),
+        ("patch", "/todos/999", {"completed": True}),
+        ("delete", "/todos/999", None),
+    ],
+)
+def test_missing_todo_endpoints_return_404(
+    client: TestClient,
+    method: str,
+    path: str,
+    payload: dict[str, object] | None,
+) -> None:
+    response = client.request(method, path, json=payload)
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"completed": "not-a-boolean"},
+    ],
+)
+def test_list_todos_rejects_invalid_query_parameters(
+    client: TestClient,
+    params: dict[str, object],
+) -> None:
+    response = client.get("/todos", params=params)
+
+    assert response.status_code == 422
